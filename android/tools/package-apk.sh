@@ -10,6 +10,10 @@ piru_require_java || exit 1
 piru_require_command gradle "brew install gradle" || exit 1
 mkdir -p "$PIRU_ANDROID_BUILD"
 CONFIG="${PIRU_CONFIG:-debug}"
+if [[ "${PIRU_DEV:-0}" == 1 && ( $CONFIG != release || -z "${PIRU_UNSIGNED:-}" ) ]]; then
+    piru_error "PIRU_DEV=1 requires PIRU_CONFIG=release and PIRU_UNSIGNED=1; sign locally with dev-apk.sh"
+    exit 1
+fi
 # A measuring build (PIRU_PROFILE, app/build.gradle.kts) is never signed with the release key.
 if [[ -n "${PIRU_PROFILE:-}" && $CONFIG == release && -z "${PIRU_UNSIGNED:-}" ]]; then
     piru_error "PIRU_PROFILE builds are for measuring: set PIRU_UNSIGNED=1 and sign with a debug key"

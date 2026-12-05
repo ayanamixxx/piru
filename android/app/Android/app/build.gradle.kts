@@ -15,6 +15,7 @@ kotlin {
 }
 
 android {
+    val devBuild = providers.environmentVariable("PIRU_DEV").orNull == "1"
     namespace = group as String
     compileSdk = libs.versions.android.sdk.compile.get().toInt()
     compileOptions {
@@ -37,6 +38,8 @@ android {
     }
 
     defaultConfig {
+        manifestPlaceholders["piruLabel"] = if (devBuild) "Piru Dev" else "Piru"
+        resValue("string", "piru_shortcut_package", if (devBuild) "glass.kagerou.piru.dev" else "glass.kagerou.piru")
         minSdk = libs.versions.android.sdk.min.get().toInt()
         targetSdk = libs.versions.android.sdk.compile.get().toInt()
         // libPiru.so is built for arm64 alone; another ABI would install and fail to load it.
@@ -78,6 +81,9 @@ android {
 
     buildTypes {
         release {
+            if (devBuild) {
+                applicationIdSuffix = ".dev"
+            }
             // Unsigned: package-apk.sh signs the release APK with the key from the macOS
             // keychain, and a release without that key fails rather than falling back.
             signingConfig = null

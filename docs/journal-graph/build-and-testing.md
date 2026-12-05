@@ -18,3 +18,34 @@ On Arch, `python3 android/tools/stage.py --check` is a useful local patch-contex
 - If overlays are pursued, test absolute-time clipping and pan/zoom alignment independently, compare the existing overlap helper with its own known inputs, and verify persistent/missing-data warnings stay visible even without shading. Test visual labels against the risk of treating a plotted endpoint as a safe time.
 
 No builds or tests were run for this documentation-only audit. The proposed integration and on-device behavior remain unverified.
+
+## Opt-in Piru Dev APK (Phase 2)
+
+The downloaded baseline from run `47512224834` has package `glass.kagerou.piru`, label `Piru`, version name `1.16`, version code `89`, and only `arm64-v8a` native libraries. Its signed APK contains v2 and v3 signing blocks; its v2 certificate has subject `CN=Piru CI` and SHA-256 fingerprint `42:58:8F:26:CF:95:09:4F:CC:A6:23:F4:A6:17:20:01:81:15:E9:52:D7:9C:47:2E:4E:49:78:9B:B1:5F:C5:59`. The unsigned artifact has no APK signing block. These observations inspect the artifact; cryptographic signature verification with `apksigner` was unavailable on the Arch host. The workflow describes a newly generated throwaway key per run, so its signed APK cannot provide stable updates.
+
+The workflow now has a `development` dispatch input, default `false`. When true, `PIRU_DEV=1` sets the release application ID suffix `.dev` and launcher name `Piru Dev`. The Gradle namespace and Skip bridge stay `piru.module`; they are code identifiers, not the application ID. The template's `Skip.env` supplies the production bundle ID, Skip's Gradle plugin supplies the application ID, and `stage.py` copies the template and fills version fields from the Xcode project. The Android package name is separately fixed in `ANDROID_PACKAGE_NAME`. The launcher shortcut now uses a build-specific package resource. FileProvider and AndroidX Startup authorities use `${applicationId}`; the document bridge uses `activity.packageName`. Standard requested permissions are per installation. The `piru://` and HTTPS intent filters are shared, however: Android may offer a chooser, and the development signature will not match the production website's App Links verification. File sharing intents may also appear for both apps. The fixed `piru.module` Kotlin class names, explicit activity targets, ProGuard keep rule and native bridge are intentionally unchanged.
+
+A distinct Android application ID provides a separate app sandbox and permits side-by-side installation. Updating the same development ID with the same signing key normally preserves its data. Clearing data, uninstalling, losing the key, version downgrades and incompatibilities in app data can still prevent an update or lose access. The existing app's data is not automatically copied. The dev build has not yet been built or run; coexistence, launch, shortcut, deep links, providers, bridge, storage and update behavior require device verification. Production's default ID and label remain the same by configuration, but both build paths need a regression build.
+
+### Prerequisites and next build
+
+On Arch, provide Android SDK build-tools containing `aapt`, `zipalign` and `apksigner`, plus `adb`, JDK `keytool` and authenticated `gh`. Set `ANDROID_BUILD_TOOLS` to the build-tools directory, or set `ANDROID_HOME` / `ANDROID_SDK_ROOT`. The helper does not install these tools. Its generated artifacts are under ignored `build/journal-graph-android/`. Key files are ignored, and by default the keystore is outside the checkout at `${XDG_DATA_HOME:-$HOME/.local/share}/piru-dev/signing.p12`; use `PIRU_DEV_KEYSTORE` to choose another private path. Keep a secure backup of the keystore and its password; do not upload either. The helper prompts for the keystore password rather than storing it.
+
+After reviewing and committing these changes locally and **only when authorized to push and trigger a workflow**, publish the branch and dispatch the opt-in build:
+
+```bash
+git push origin feature/journal-graph-view
+gh workflow run android-apk.yml --repo ayanamixxx/piru --ref feature/journal-graph-view -f development=true
+```
+
+GitHub requires the workflow to be discoverable for manual dispatch on the default branch; if this changed workflow has not yet been made available there, use the Actions UI or the repository's normal workflow-enablement process. Confirm that the selected run actually uses the desired branch and development input. The workflow still uploads its throwaway-signed APK, but **use the unsigned APK** for durable local signing.
+
+```bash
+android/tools/dev-apk.sh init-key                 # once; prompts for a password
+android/tools/dev-apk.sh download RUN_ID
+android/tools/dev-apk.sh sign build/journal-graph-android/RUN_ID/Piru-arm64-unsigned.apk
+android/tools/dev-apk.sh verify build/journal-graph-android/signed/Piru-Dev.apk
+android/tools/dev-apk.sh install build/journal-graph-android/signed/Piru-Dev.apk
+```
+
+Replace `RUN_ID` with the development run's numeric ID. `sign`, `verify` and `install` require the exact development ID; an official or unknown package is rejected. Signing aligns first, signs with the persistent key, and verifies alignment and signature. `install` verifies before `adb install -r`; run it only after installation is authorized and the correct device is selected (for example with `ANDROID_SERIAL`). Android itself rejects an update signed by a different key. On a Mac, `PIRU_DEV=1 PIRU_CONFIG=release PIRU_UNSIGNED=1` must be set for both the bridge/build and packaging; `package-apk.sh` rejects a dev build that could be signed or installed through its ordinary path.

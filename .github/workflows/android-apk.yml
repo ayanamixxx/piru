@@ -12,6 +12,11 @@ name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      development:
+        description: Build Piru Dev with a separate application ID
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +29,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 300
     env:
+      PIRU_DEV: ${{ inputs.development && '1' || '0' }}
       # The stage, the toolchain and the build products live beside the checkout, not in
       # it: the Swift build writes far more than a checkout's share of the disk.
       PIRU_ANDROID: ${{ github.workspace }}/../piru-android

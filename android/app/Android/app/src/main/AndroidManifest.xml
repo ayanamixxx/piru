@@ -21,7 +21,7 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <application
-        android:label="${PRODUCT_NAME}"
+        android:label="${piruLabel}"
         android:name=".AndroidAppMain"
         android:supportsRtl="true"
         android:allowBackup="false"
